@@ -1,0 +1,27 @@
+{
+  "api": {
+    "openai_api_key": "",
+    "anthropic_api_key": "",
+    "gemini_api_key": ""
+  },
+  "paths": {
+    "data_dir": "data",
+    "output_dir": "data/output"
+  },
+  "default_model": "gemini",
+  "ai_engine": {
+    "provider": "gemini",
+    "model": "gemini-1.5-flash",
+    "temperature": 0.1,
+    "max_tokens": 4000,
+    "timeout": 30.0,
+    "retry_attempts": 3
+  },
+  "retry": {
+    "enabled": true,
+    "max_attempts": 4,
+    "backoff": [2, 5, 10, 20],
+    "enable_jitter": true,
+    "enable_model_failover": true
+  }
+}

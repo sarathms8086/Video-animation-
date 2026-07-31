@@ -1,0 +1,16 @@
+from enum import Enum
+
+class PipelineStage(str, Enum):
+    """Execution stages representing lifecycle checkpoints of story processing."""
+    INITIALIZED = "INITIALIZED"
+    TRANSCRIPT_READY = "TRANSCRIPT_READY"
+    STORY_ANALYZED = "STORY_ANALYZED"
+    CHARACTERS_READY = "CHARACTERS_READY"
+    STORY_PLANNED = "STORY_PLANNED"
+    SCENES_READY = "SCENES_READY"
+    VISUAL_BIBLE_READY = "VISUAL_BIBLE_READY"
+    PROMPTS_READY = "PROMPTS_READY"
+    ASSETS_READY = "ASSETS_READY"
+    VIDEO_READY = "VIDEO_READY"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
