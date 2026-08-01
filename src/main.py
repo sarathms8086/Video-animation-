@@ -23,13 +23,12 @@ from downloader import YouTubeDownloader
 from transcript_loader import TranscriptLoader
 from ai.metrics import METRICS
 
-from pipeline import (
-    PipelineOrchestrator,
+from pipeline import PipelineOrchestrator, PipelineStarted
+from pipeline.events import (
     StageStarted,
     StageCompleted,
     StageFailed,
-    PipelineStarted,
-    PipelineCompleted
+    PipelineCompleted,
 )
 
 # Configure primary structured file logger
