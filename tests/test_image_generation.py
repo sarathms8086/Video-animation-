@@ -206,3 +206,42 @@ def test_gemini_image_provider_unexpected_error_bubble():
             )
         assert "Unexpected coding error" in str(exc.value)
 
+
+def test_image_generation_engine_retry_and_logging(mock_optimized_package, tmp_path, capsys):
+    """Verifies that ImageGenerationEngine integrates RetryEngine and prints Phase 7 status logs."""
+    from unittest.mock import MagicMock, patch
+    from image_generation.generator import ImageGenerationEngine
+    from image_generation.provider import GeminiImageProvider
+
+    mock_provider = MagicMock(spec=GeminiImageProvider)
+    # Mocking first call to fail with transient error (QuotaError), and second call to succeed
+    from google.genai.errors import APIError
+    mock_provider.generate_image.side_effect = [
+        APIError(code=429, response_json={"error": {"message": "Quota exceeded"}}),
+        b"fake-success-png-bytes"
+    ]
+    mock_provider.__class__.__name__ = "GeminiImageProvider"
+    mock_provider.model_name = "gemini-3.1-flash-image"
+
+    engine = ImageGenerationEngine(output_dir=tmp_path, provider=mock_provider)
+    
+    # We patch validator since fake success bytes are not a real PNG
+    with patch.object(engine.validator, "validate") as mock_validate:
+        pkg = engine.generate(mock_optimized_package)
+        
+        # Verify provider generate_image was called twice because of retry policy
+        assert mock_provider.generate_image.call_count == 2
+        mock_validate.assert_called_once()
+        assert len(pkg.images) == 1
+        assert pkg.images[0].file_path.endswith("scene_001.png")
+
+        # Verify Phase 7 logging format in captured stdout
+        captured = capsys.readouterr()
+        assert "IMAGE GENERATION" in captured.out
+        assert "Scene 1" in captured.out
+        assert "Provider:\nGemini" in captured.out
+        assert "Model:\ngemini-3.1-flash-image" in captured.out
+        assert "Resolution:\n1920x1080" in captured.out
+        assert "Status:\nSUCCESS" in captured.out
+
+

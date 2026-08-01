@@ -153,10 +153,17 @@ class PromptOptimizationEngine:
                 prompt_template = (
                     "You are a professional visual prompt optimization AI engine.\n"
                     "Your task is to take a base storytelling visual prompt and optimize it into a highly descriptive, cinematic, and detailed prompt suitable for high-end AI image generators (like Midjourney, DALL-E 3, and Stable Diffusion XL).\n"
-                    "1. Enhance visual details (textures, background elements, foliage, volumetric atmosphere).\n"
-                    "2. Inject professional cinematic terminology (lighting, camera composition, rendering quality modifiers).\n"
-                    "3. Strictly preserve character names and context.\n"
-                    "4. Output ONLY the optimized prompt markdown text, maintaining the original structure but enriching the descriptions.\n\n"
+                    "To generate a production-quality prompt (not just a simple scene description), you must integrate:\n"
+                    "- Character Bible descriptions for any characters involved (ensuring visual consistency).\n"
+                    "- Visual Bible details including global art direction/rendering style.\n"
+                    "- Scene description events, actions, and emotions.\n"
+                    "- Camera angle and camera composition setup.\n"
+                    "- Lighting conditions (cinematic lighting, time of day, shadows).\n"
+                    "- Environment/setting details (foliage, atmospheric depth, volumetric mood).\n"
+                    "- Consistency across scenes (maintaining character features, colors, clothes).\n\n"
+                    "Enhance the prompt by combining all these components into a unified, rich descriptive text. "
+                    "Maintain style consistency (e.g. Pixar 3D style, watercolors, or as configured).\n\n"
+                    "Ensure your output follows the original markdown structure, but replace the content of **Prompt** with the production-quality enriched visual prompt.\n\n"
                     f"Category: {original_file.prompt_type.value}\n"
                     f"Original Prompt Content:\n{original_file.content}\n\n"
                     f"Visual Bible Context:\n{vb_context}\n\n"
@@ -196,8 +203,23 @@ class PromptOptimizationEngine:
                 prefix = prompt_match.group(1)
                 raw_prompt = prompt_match.group(2).strip()
                 
-                # Append quality and style modifiers
-                enhanced_prompt = f"{raw_prompt} {quality_triggers}."
+                # Extract scene details from content
+                env_match = re.search(r'- \*\*Environment Setting\*\*:\s*(.*)', content)
+                lighting_match = re.search(r'- \*\*Lighting\*\*:\s*(.*)', content)
+                mood_match = re.search(r'- \*\*Mood\*\*:\s*(.*)', content)
+                camera_match = re.search(r'- \*\*Camera Angle/Setup\*\*:\s*(.*)', content)
+                
+                env_val = env_match.group(1).strip() if env_match else "natural environment"
+                lighting_val = lighting_match.group(1).strip() if lighting_match else "cinematic lighting"
+                mood_val = mood_match.group(1).strip() if mood_match else "expressive emotion"
+                camera_val = camera_match.group(1).strip() if camera_match else "medium shot"
+                
+                # Build enhanced visual prompt
+                enhanced_prompt = (
+                    f"{raw_prompt}, environment: {env_val}, lighting: {lighting_val}, "
+                    f"atmosphere: {mood_val}, camera setup: {camera_val}, "
+                    f"style consistency: {rendering_style}, {quality_triggers}."
+                )
                 content = content.replace(prompt_match.group(0), f"{prefix} {enhanced_prompt}")
 
             # Append negative prompt to the markdown section

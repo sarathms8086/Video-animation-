@@ -35,7 +35,7 @@ class GeminiImageProvider(ImageProvider):
     def __init__(self, api_key: str | None = None, model_name: str | None = None):
         from config import CONFIG
         self.api_key = api_key or CONFIG.api.gemini_api_key
-        self.model_name = model_name or CONFIG.image_generation.image_model
+        self.model_name = model_name or CONFIG.image_generation.model
 
     def generate_image(self, prompt: str, negative_prompt: str, resolution: str, **kwargs) -> bytes:
         """Requests image generation using Google GenAI SDK generate_content API, falls back to PIL on failure."""

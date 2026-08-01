@@ -60,9 +60,11 @@ class VideoGenerationConfig(BaseModel):
 
 class ImageGenerationConfig(BaseModel):
     """Configuration settings for image generation."""
-    image_provider: str = "gemini"
-    image_model: str = "gemini-3.1-flash-image"
+    provider: str = "gemini"
+    model: str = "gemini-3.1-flash-image"
     resolution: str = "1920x1080"
+    retries: int = 3
+    timeout: float = 30.0
 
 class AppConfig(BaseModel):
     """Top-level application settings schema."""
@@ -158,7 +160,7 @@ def load_config(config_path: Path | None = None) -> AppConfig:
     if env_model:
         config.ai_engine.model = env_model
     if env_image_model:
-        config.image_generation.image_model = env_image_model
+        config.image_generation.model = env_image_model
 
     return config
 

@@ -23,11 +23,12 @@ class ImageGenerationEngine:
         self.writer = ImageGenerationWriter(self.output_dir)
         self.validator = ImageGenerationValidator()
 
-    def generate(self, optimized_package: OptimizedPromptPackage) -> ImagePackage:
+    def generate(self, optimized_package: OptimizedPromptPackage, production_package: Any = None) -> ImagePackage:
         """Executes rendering flow for all optimized scene files.
 
         Args:
             optimized_package: Validated OptimizedPromptPackage input source.
+            production_package: Loaded ProductionPackage containing visual rules.
 
         Returns:
             ImagePackage: Aggregated image assets and execution logs.
@@ -43,10 +44,20 @@ class ImageGenerationEngine:
         provider_name = self.provider.__class__.__name__
         model_name = getattr(self.provider, "model_name", "unknown")
 
+        from ai.retry import RetryEngine
+        from config import CONFIG
+        
+        # Read retry/timeout settings from config
+        retries_limit = getattr(CONFIG.image_generation, "retries", 3)
+        retry_engine = RetryEngine(max_attempts=retries_limit)
+
+        scene_index = 0
         for opt_f in optimized_package.optimized_files:
             # Only generate images for Scene prompt types
             if opt_f.prompt_type != PromptType.SCENE:
                 continue
+
+            scene_index += 1
 
             # Parse scene name sequence
             # E.g. scene_001_optimized.md -> scene_001
@@ -63,11 +74,15 @@ class ImageGenerationEngine:
 
             start_time = time.time()
             try:
-                # Call Provider client
-                image_bytes = self.provider.generate_image(
-                    prompt=prompt_text,
-                    negative_prompt=negative_prompt,
-                    resolution=resolution
+                # Call Provider client under retry strategy policy
+                image_bytes = retry_engine.execute(
+                    func=lambda: self.provider.generate_image(
+                        prompt=prompt_text,
+                        negative_prompt=negative_prompt,
+                        resolution=resolution
+                    ),
+                    provider_name=provider_name,
+                    model_name=model_name
                 )
                 
                 gen_duration = time.time() - start_time
@@ -103,9 +118,86 @@ class ImageGenerationEngine:
                 ))
                 metadata_list.append(meta)
 
+                # Output Phase 7 specified logs format
+                display_provider = "Gemini" if "Gemini" in provider_name or "gemini" in provider_name.lower() else provider_name
+                print("IMAGE GENERATION")
+                print()
+                print(f"Scene {scene_index}")
+                print()
+                print("Provider:")
+                print(display_provider)
+                print()
+                print("Model:")
+                print(model_name)
+                print()
+                print("Latency:")
+                print(f"{gen_duration:.1f} sec")
+                print()
+                print("Resolution:")
+                print(resolution)
+                print()
+                print("Output:")
+                print(png_name)
+                print()
+                print("Status:")
+                print("SUCCESS")
+                print("=" * 60)
+
             except Exception as e:
-                logger.error(f"Image generation failed for scene '{base_scene_name}': {e}")
-                raise RuntimeError(f"Scene image generation sequence crashed on '{base_scene_name}': {e}") from e
+                gen_duration = time.time() - start_time
+                logger.error(f"Image generation failed for scene '{base_scene_name}' after retries: {e}", exc_info=True)
+                
+                # Output failed Phase 7 logs format
+                display_provider = "Gemini" if "Gemini" in provider_name or "gemini" in provider_name.lower() else provider_name
+                print("IMAGE GENERATION")
+                print()
+                print(f"Scene {scene_index}")
+                print()
+                print("Provider:")
+                print(display_provider)
+                print()
+                print("Model:")
+                print(model_name)
+                print()
+                print("Latency:")
+                print(f"{gen_duration:.1f} sec")
+                print()
+                print("Resolution:")
+                print(resolution)
+                print()
+                print("Output:")
+                print(f"{png_name} (Fallback)")
+                print()
+                print("Status:")
+                print(f"FAILED ({e})")
+                print("=" * 60)
+
+                # Generate Pillow fallback
+                try:
+                    fallback_bytes = self.provider._synthesize_fallback_image(prompt_text, resolution)
+                    png_path = self.writer.write_image(png_name, fallback_bytes)
+                    timestamp_str = datetime.utcnow().isoformat() + "Z"
+                    meta = ImageMetadata(
+                        provider=provider_name,
+                        model=model_name,
+                        prompt=prompt_text,
+                        negative_prompt=negative_prompt,
+                        seed=None,
+                        resolution=resolution,
+                        generation_time=gen_duration,
+                        timestamp=timestamp_str,
+                        file_path=str(png_path)
+                    )
+                    json_path = self.writer.write_metadata(json_name, meta)
+                    images_list.append(ImageAsset(
+                        file_path=str(png_path),
+                        resolution=resolution,
+                        format="PNG"
+                    ))
+                    metadata_list.append(meta)
+                except Exception as fallback_err:
+                    logger.error(f"Failed to generate fallback image: {fallback_err}")
+                    raise RuntimeError(f"Scene image generation sequence crashed on '{base_scene_name}' and fallback failed: {fallback_err}") from fallback_err
 
         image_package = ImagePackage(
             images=images_list,
