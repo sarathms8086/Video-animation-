@@ -213,7 +213,8 @@ def main() -> None:
             story_planner=story_planner,
             scene_generator=scene_generator,
             visual_continuity_engine=visual_continuity_engine,
-            package_builder=package_builder
+            package_builder=package_builder,
+            ai_engine=ai_engine
         )
 
         # Wire event listener callback
@@ -242,6 +243,66 @@ def main() -> None:
         with package_json_path.open("w", encoding="utf-8") as f:
             f.write(production_package.model_dump_json(indent=2))
 
+        # Generate Prompt Package (TASK-018)
+        from prompt_package.generator import PromptPackageGenerator
+        logger.info("Generating production Prompt Package...")
+        prompt_generator = PromptPackageGenerator(output_dir=output_dir / "prompts")
+        prompt_package = prompt_generator.generate(production_package)
+
+        # Optimize Prompt Package (TASK-019)
+        from prompt_optimizer.optimizer import PromptOptimizationEngine
+        logger.info("Running Prompt Optimization Engine...")
+        optimizer_engine = PromptOptimizationEngine(
+            ai_engine=orchestrator.ai_engine,
+            output_dir=output_dir / "prompts"
+        )
+        opt_package = optimizer_engine.optimize(prompt_package, production_package)
+
+        # Generate Scene Images (TASK-020)
+        from image_generation.generator import ImageGenerationEngine
+        logger.info("Running Image Generation Engine (TASK-020)...")
+        image_engine = ImageGenerationEngine(
+            output_dir=output_dir / "05_images"
+        )
+        image_engine.generate(opt_package)
+
+        # Generate Scene Videos (TASK-021)
+        from video_generation.generator import VideoGenerationEngine
+        logger.info("Running Video Generation Engine (TASK-021)...")
+        video_engine = VideoGenerationEngine(
+            output_dir=output_dir / "06_videos",
+            images_dir=output_dir / "05_images"
+        )
+        video_engine.generate(opt_package)
+
+        # Generate Audio Narration (TASK-022)
+        from narration.generator import NarrationGenerationEngine
+        logger.info("Running Narration Generation Engine (TASK-022)...")
+        narration_engine = NarrationGenerationEngine(
+            output_dir=output_dir / "07_audio"
+        )
+        narration_engine.generate(opt_package, production_package)
+
+        # Assemble Final Scenes (TASK-023)
+        from scene_assembly.assembler import SceneAssemblyEngine
+        logger.info("Running Scene Assembly Engine (TASK-023)...")
+        assembly_engine = SceneAssemblyEngine(
+            output_dir=output_dir / "08_scenes",
+            videos_dir=output_dir / "06_videos",
+            audio_dir=output_dir / "07_audio",
+            images_dir=output_dir / "05_images"
+        )
+        assembly_engine.generate(opt_package)
+
+        # Build Final Movie (TASK-024)
+        from movie_builder.builder import MovieBuilder
+        logger.info("Running Final Movie Builder Engine (TASK-024)...")
+        movie_builder_engine = MovieBuilder(
+            output_dir=output_dir / "09_final",
+            scenes_dir=output_dir / "08_scenes"
+        )
+        movie_builder_engine.build(production_package)
+
         # Write output/ pipeline_report.json
         report_json_path = output_dir / "pipeline_report.json"
         report = {
@@ -255,6 +316,11 @@ def main() -> None:
             "metrics": METRICS.get_report()
         }
         with report_json_path.open("w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+
+        # Write duplicate report to 09_final/pipeline_report.json (TASK-024)
+        final_report_path = output_dir / "09_final" / "pipeline_report.json"
+        with final_report_path.open("w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
 
         logger.info(f"All files saved successfully to output directory: {output_dir}")

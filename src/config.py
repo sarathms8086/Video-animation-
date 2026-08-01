@@ -49,6 +49,21 @@ class RetryConfig(BaseModel):
     enable_jitter: bool = True
     enable_model_failover: bool = True
 
+class VideoGenerationConfig(BaseModel):
+    """Configuration settings for video generation."""
+    video_provider: str = "gemini"
+    video_model: str = "veo-2.0-generate"
+    default_duration: float = 5.0
+    fps: int = 30
+    resolution: str = "1920x1080"
+    retry_count: int = 3
+
+class ImageGenerationConfig(BaseModel):
+    """Configuration settings for image generation."""
+    image_provider: str = "gemini"
+    image_model: str = "gemini-3.1-flash-image"
+    resolution: str = "1920x1080"
+
 class AppConfig(BaseModel):
     """Top-level application settings schema."""
     api: ApiKeysConfig = Field(default_factory=ApiKeysConfig)
@@ -56,6 +71,8 @@ class AppConfig(BaseModel):
     default_model: str = "gemini"
     ai_engine: AIEngineConfig = Field(default_factory=AIEngineConfig)
     retry: RetryConfig = Field(default_factory=RetryConfig)
+    video_generation: VideoGenerationConfig = Field(default_factory=VideoGenerationConfig)
+    image_generation: ImageGenerationConfig = Field(default_factory=ImageGenerationConfig)
 
 def validate_config(config: AppConfig) -> None:
     """Validates the selected provider, required credentials, and model settings.
@@ -133,12 +150,15 @@ def load_config(config_path: Path | None = None) -> AppConfig:
 
     env_provider = os.getenv("AI_PROVIDER", "")
     env_model = os.getenv("AI_MODEL", "")
+    env_image_model = os.getenv("IMAGE_MODEL", "")
 
     if env_provider:
         config.ai_engine.provider = env_provider
         config.default_model = env_provider
     if env_model:
         config.ai_engine.model = env_model
+    if env_image_model:
+        config.image_generation.image_model = env_image_model
 
     return config
 

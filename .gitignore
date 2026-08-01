@@ -5,3 +5,5 @@ __pycache__/
 logs/
 output/
 data/output/
+test_run_output/
+demo/test_run/

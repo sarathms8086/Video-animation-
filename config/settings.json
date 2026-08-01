@@ -23,5 +23,18 @@
     "backoff": [2, 5, 10, 20],
     "enable_jitter": true,
     "enable_model_failover": true
+  },
+  "video_generation": {
+    "video_provider": "gemini",
+    "video_model": "veo-2.0-generate",
+    "default_duration": 5.0,
+    "fps": 30,
+    "resolution": "1920x1080",
+    "retry_count": 3
+  },
+  "image_generation": {
+    "image_provider": "gemini",
+    "image_model": "gemini-3.1-flash-image",
+    "resolution": "1920x1080"
   }
 }

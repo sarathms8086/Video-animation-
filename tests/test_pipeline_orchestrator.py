@@ -172,3 +172,44 @@ def test_pipeline_resumability(orchestrator, mock_project, mock_package_builder)
     orchestrator.scene_generator.generate.assert_called_once_with(mock_project)
     orchestrator.visual_continuity_engine.generate_bible.assert_called_once_with(mock_project)
     mock_package_builder.build.assert_called_once_with(mock_project)
+
+
+def test_pipeline_orchestrator_ai_engine_injection_and_fallback(
+    mock_story_analyzer,
+    mock_character_generator,
+    mock_story_planner,
+    mock_scene_generator,
+    mock_visual_continuity_engine,
+    mock_package_builder
+):
+    """Verifies that PipelineOrchestrator handles injected ai_engine and correctly falls back to subcomponent engine."""
+    from ai import AIEngine
+    mock_engine_injected = MagicMock(spec=AIEngine)
+    mock_engine_fallback = MagicMock(spec=AIEngine)
+    
+    # Initialize character_generator with a fallback engine
+    mock_character_generator.ai_engine = mock_engine_fallback
+
+    # 1. Verify fallback logic when no engine is injected
+    orch_fallback = PipelineOrchestrator(
+        story_analyzer=mock_story_analyzer,
+        character_generator=mock_character_generator,
+        story_planner=mock_story_planner,
+        scene_generator=mock_scene_generator,
+        visual_continuity_engine=mock_visual_continuity_engine,
+        package_builder=mock_package_builder
+    )
+    assert orch_fallback.ai_engine == mock_engine_fallback
+
+    # 2. Verify explicit injection overrides fallback
+    orch_injected = PipelineOrchestrator(
+        story_analyzer=mock_story_analyzer,
+        character_generator=mock_character_generator,
+        story_planner=mock_story_planner,
+        scene_generator=mock_scene_generator,
+        visual_continuity_engine=mock_visual_continuity_engine,
+        package_builder=mock_package_builder,
+        ai_engine=mock_engine_injected
+    )
+    assert orch_injected.ai_engine == mock_engine_injected
+

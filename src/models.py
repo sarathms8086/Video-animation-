@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import List, Optional, Any
+from enum import Enum
 from pydantic import BaseModel, Field
 
 
@@ -333,3 +334,183 @@ class ProductionPackage(BaseModel):
     quality_targets: QualityTargets = Field(default_factory=QualityTargets)
     created_at: datetime = Field(default_factory=datetime.utcnow, description="Package creation timestamp.")
     version: str = Field(default="1.0.0", description="Production package schema version.")
+
+
+class PromptType(str, Enum):
+    """Enumeration of all supported prompt types."""
+    CHARACTER = "character"
+    BACKGROUND = "background"
+    NARRATION = "narration"
+    THUMBNAIL = "thumbnail"
+    SCENE = "scene"
+
+
+class PromptFile(BaseModel):
+    """Represents an individual generated prompt file."""
+    name: str = Field(description="The filename of the prompt (e.g. 'scene_001.md').")
+    prompt_type: PromptType = Field(description="The type category of the prompt.")
+    content: str = Field(description="The actual generated prompt content in markdown format.")
+
+
+class PromptPackage(BaseModel):
+    """Aggregated generated prompts package ready for image/video generation."""
+    files: List[PromptFile] = Field(default_factory=list, description="List of prompt files.")
+
+
+class ImageSettings(BaseModel):
+    """Configuration settings for visual asset generation metadata."""
+    aspect_ratio: str = Field(default="16:9", description="The width-to-height ratio of the image.")
+    resolution: str = Field(default="1920x1080", description="Target render resolution.")
+    style: str = Field(default="Pixar 3D", description="Target visual art style direction.")
+    quality: str = Field(default="High", description="Rendering quality level.")
+
+
+class OptimizedPrompt(BaseModel):
+    """Represents an optimized individual prompt file."""
+    name: str = Field(description="The filename of the optimized prompt (e.g. 'scene_001_optimized.md').")
+    prompt_type: PromptType = Field(description="The type category of the prompt.")
+    content: str = Field(description="The optimized prompt content in markdown format.")
+    original_name: str = Field(description="Name of the original prompt file it optimizes.")
+
+
+class OptimizedPromptPackage(BaseModel):
+    """Aggregated set of original and optimized prompt files."""
+    files: List[PromptFile] = Field(default_factory=list, description="All base prompt files.")
+    optimized_files: List[OptimizedPrompt] = Field(default_factory=list, description="All optimized prompt files.")
+    negative_prompt: str = Field(default="", description="Global reusable negative prompt text.")
+    image_settings: ImageSettings = Field(default_factory=ImageSettings, description="Global image settings metadata.")
+
+
+class ImageAsset(BaseModel):
+    """Represents a generated scene image asset."""
+    file_path: str = Field(description="Relative or absolute path to the PNG image file.")
+    resolution: str = Field(description="Dimensions of the image, e.g. 1920x1080.")
+    format: str = Field(default="PNG", description="File extension format of the image.")
+
+
+class ImageMetadata(BaseModel):
+    """Execution metadata associated with a generated visual image."""
+    provider: str = Field(description="Name of the image generation provider used.")
+    model: str = Field(description="Name of the model used.")
+    prompt: str = Field(description="The optimized prompt text sent to the generator.")
+    negative_prompt: str = Field(default="", description="The negative prompt applied.")
+    seed: Optional[int] = Field(default=None, description="Generation seed if available.")
+    resolution: str = Field(description="Resulting image dimensions.")
+    generation_time: float = Field(description="Time elapsed during image generation in seconds.")
+    timestamp: str = Field(description="Creation ISO timestamp.")
+    file_path: str = Field(description="Path to the saved PNG image file.")
+
+
+class ImagePackage(BaseModel):
+    """Compilation package containing all scene image assets and metadata references."""
+    images: List[ImageAsset] = Field(default_factory=list, description="List of generated scene image assets.")
+    metadata: List[ImageMetadata] = Field(default_factory=list, description="List of associated metadata records.")
+
+
+class VideoAsset(BaseModel):
+    """Represents a generated scene video clip asset."""
+    file_path: str = Field(description="Relative or absolute path to the MP4 video file.")
+    duration: float = Field(description="Duration of the video clip in seconds.")
+    resolution: str = Field(description="Resolution of the video, e.g. 1920x1080.")
+    fps: int = Field(description="Frames per second of the video asset.")
+
+
+class VideoMetadata(BaseModel):
+    """Execution metadata associated with a generated scene video clip."""
+    provider: str = Field(description="Name of the video generation provider used.")
+    model: str = Field(description="Name of the model used.")
+    source_image: str = Field(description="Path to the source PNG image used to generate the video.")
+    prompt: str = Field(description="The optimized prompt text sent to the generator.")
+    duration: float = Field(description="Duration of the generated video in seconds.")
+    resolution: str = Field(description="Resulting video dimensions.")
+    fps: int = Field(description="Resulting frame rate.")
+    generation_time: float = Field(description="Time elapsed during video generation in seconds.")
+    timestamp: str = Field(description="Creation ISO timestamp.")
+    output_path: str = Field(description="Path to the saved MP4 video file.")
+    cost: Optional[float] = Field(default=None, description="Generation cost if available.")
+
+
+class VideoPackage(BaseModel):
+    """Compilation package containing all scene video assets and metadata references."""
+    videos: List[VideoAsset] = Field(default_factory=list, description="List of generated scene video assets.")
+    metadata: List[VideoMetadata] = Field(default_factory=list, description="List of associated metadata records.")
+
+
+class AudioAsset(BaseModel):
+    """Represents a generated narration audio asset."""
+    file_path: str = Field(description="Relative or absolute path to the WAV audio file.")
+    duration: float = Field(description="Duration of the audio clip in seconds.")
+    sample_rate: int = Field(default=24000, description="Sample rate of the audio file in Hz.")
+
+
+class AudioMetadata(BaseModel):
+    """Execution metadata associated with a generated narration audio file."""
+    provider: str = Field(description="Name of the audio provider used.")
+    model: str = Field(description="Name of the model used.")
+    voice: str = Field(description="Voice configuration used.")
+    language: str = Field(description="Language of the narration.")
+    duration: float = Field(description="Duration of the narration in seconds.")
+    sample_rate: int = Field(description="Sample rate of the audio file in Hz.")
+    generation_time: float = Field(description="Time elapsed during audio generation in seconds.")
+    timestamp: str = Field(description="Creation ISO timestamp.")
+    output_path: str = Field(description="Path to the saved WAV audio file.")
+
+
+class AudioPackage(BaseModel):
+    """Compilation package containing all scene audio assets and metadata references."""
+    audio_assets: List[AudioAsset] = Field(default_factory=list, description="List of generated scene audio assets.")
+    metadata: List[AudioMetadata] = Field(default_factory=list, description="List of associated metadata records.")
+
+
+class SceneAsset(BaseModel):
+    """Represents a finalized assembled scene clip."""
+    file_path: str = Field(description="Relative or absolute path to the assembled MP4 video file.")
+    duration: float = Field(description="Total duration of the assembled scene in seconds.")
+    resolution: str = Field(description="Resolution of the scene video, e.g. 1920x1080.")
+    fps: int = Field(description="Frame rate of the scene video clip.")
+
+
+class SceneMetadata(BaseModel):
+    """Execution metadata associated with a finalized assembled scene."""
+    video_path: str = Field(description="Path to the input scene video clip.")
+    audio_path: str = Field(description="Path to the input narration audio WAV file.")
+    output_path: str = Field(description="Path to the output assembled MP4 file.")
+    duration: float = Field(description="Total duration in seconds.")
+    resolution: str = Field(description="Assembled video dimensions.")
+    fps: int = Field(description="Assembled clip framerate.")
+    codec: str = Field(description="Video codec used during assembly.")
+    assembly_time: float = Field(description="Time elapsed during assembly in seconds.")
+    timestamp: str = Field(description="Creation ISO timestamp.")
+
+
+class ScenePackage(BaseModel):
+    """Compilation package containing all finalized assembled scene assets and metadata references."""
+    scenes: List[SceneAsset] = Field(default_factory=list, description="List of finalized assembled scene clips.")
+    metadata: List[SceneMetadata] = Field(default_factory=list, description="List of associated metadata records.")
+
+
+class MovieAsset(BaseModel):
+    """Represents the finalized compiled movie file."""
+    file_path: str = Field(description="Relative or absolute path to the compiled MP4 final movie file.")
+    duration: float = Field(description="Total duration of the movie in seconds.")
+    resolution: str = Field(description="Resolution of the video, e.g. 1920x1080.")
+    fps: int = Field(description="Frame rate of the movie.")
+
+
+class MovieMetadata(BaseModel):
+    """Execution metadata associated with the finalized compiled movie."""
+    project_id: str = Field(description="ID of the project.")
+    number_of_scenes: int = Field(description="Number of scenes merged.")
+    total_duration: float = Field(description="Total duration of the movie in seconds.")
+    resolution: str = Field(description="Movie video dimensions.")
+    fps: int = Field(description="Movie clip frame rate.")
+    codec: str = Field(description="Video and audio codec used.")
+    output_path: str = Field(description="Saved file path of the final movie.")
+    assembly_time: float = Field(description="Time elapsed during compiling in seconds.")
+    timestamp: str = Field(description="Creation ISO timestamp.")
+
+
+class MoviePackage(BaseModel):
+    """Compilation package containing final movie asset and metadata references."""
+    movie: MovieAsset = Field(description="The finalized movie asset.")
+    metadata: MovieMetadata = Field(description="Associated metadata records.")

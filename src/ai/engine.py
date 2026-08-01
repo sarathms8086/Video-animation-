@@ -191,7 +191,13 @@ class ExecutionEngine:
                 try:
                     from providers.model_registry import GeminiModelRegistry
                     registry = GeminiModelRegistry(api_key=getattr(provider, "api_key", None))
-                    fallback_models = registry.list_models()
+                    raw_fallback_models = registry.list_models()
+                    # Filter out retired or unsupported models
+                    for m in raw_fallback_models:
+                        m_lower = m.lower()
+                        if any(kw in m_lower for kw in ("gemini-2.5-flash", "retired", "deprecated", "image", "tts", "robotics", "er-", "computer-use", "computer_use", "banana", "veo", "lyria")):
+                            continue
+                        fallback_models.append(m)
                 except Exception as reg_err:
                     logger.warning(f"Failed to fetch models from registry for failover: {reg_err}")
                     # Local fallback defaults if registry query fails

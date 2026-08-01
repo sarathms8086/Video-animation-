@@ -35,7 +35,8 @@ class PipelineOrchestrator:
                  story_planner: Any,
                  scene_generator: Any,
                  visual_continuity_engine: Any,
-                 package_builder: Any):
+                 package_builder: Any,
+                 ai_engine: Optional[Any] = None):
         """Initializes the PipelineOrchestrator with injected module dependencies.
 
         Args:
@@ -45,6 +46,7 @@ class PipelineOrchestrator:
             scene_generator: SceneGenerator module instance.
             visual_continuity_engine: VisualContinuityEngine module instance.
             package_builder: ProductionPackageBuilder module instance.
+            ai_engine: Optional AIEngine instance for downstream engines.
         """
         self.story_analyzer = story_analyzer
         self.character_generator = character_generator
@@ -52,7 +54,26 @@ class PipelineOrchestrator:
         self.scene_generator = scene_generator
         self.visual_continuity_engine = visual_continuity_engine
         self.package_builder = package_builder
+        self._ai_engine = ai_engine
         self.listeners: List[Callable[[PipelineEvent], None]] = []
+
+    @property
+    def ai_engine(self) -> Any:
+        if self._ai_engine is not None:
+            return self._ai_engine
+        # Fallback to subcomponents
+        for comp in [self.character_generator, self.story_planner, self.scene_generator, self.visual_continuity_engine]:
+            if hasattr(comp, "ai_engine") and comp.ai_engine:
+                return comp.ai_engine
+        # Try wrapping story_analyzer.ai_provider if available
+        if hasattr(self.story_analyzer, "ai_provider") and self.story_analyzer.ai_provider:
+            from ai import AIEngine
+            return AIEngine(ai_provider=self.story_analyzer.ai_provider)
+        return None
+
+    @ai_engine.setter
+    def ai_engine(self, val: Any) -> None:
+        self._ai_engine = val
 
     def register_listener(self, listener: Callable[[PipelineEvent], None]) -> None:
         """Registers a callback listener for pipeline event telemetry.

@@ -57,6 +57,9 @@ def map_gemini_error(e: Exception) -> Exception:
     if "api key" in err_str or "api_key" in err_str or "api-key" in err_str or "key not found" in err_str or "invalid api key" in err_str or "key is not valid" in err_str:
         return GeminiAPIKeyError(f"Gemini API key is invalid or not authorized: {e}")
         
+    if "503" in err_str or "unavailable" in err_str or "high demand" in err_str or "overloaded" in err_str or "temporary" in err_str:
+        return GeminiProviderError(f"Gemini service unavailable: {e}")
+
     if "quota" in err_str or "limit exceeded" in err_str or "429" in err_str:
         if "rate limit" in err_str:
             return GeminiRateLimitError(f"Gemini rate limit exceeded: {e}")

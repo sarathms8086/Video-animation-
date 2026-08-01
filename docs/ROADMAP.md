@@ -109,11 +109,49 @@ This roadmap tracks implementation milestones for the AI Children's Story Video 
 - [x] Collect total retries, switches, latency, and average retry delay metrics inside pipeline reports.
 - [x] Format standardized logging outputs for all execution attempts.
 
-### 📅 Phase 18: Core Story Processing Pipeline
-- [ ] Wire LLM system prompts inside `prompts/` to feed the pipeline.
-- [ ] Setup Markdown exporting inside `MarkdownWriter`.
-- [ ] Implement `PromptGenerator` generating rich descriptive inputs for text-to-image models.
+### 📅 Phase 18: Prompt Package Generator (TASK-018)
+- [x] Extend `src/models.py` with `PromptType`, `PromptFile`, and `PromptPackage`.
+- [x] Implement structured prompt markdown templates in `templates.py`.
+- [x] Implement validation for uniqueness and required files in `validator.py`.
+- [x] Implement markdown file serialization in `writer.py`.
+- [x] Wire `PromptPackageGenerator` orchestration into pipeline completion in `src/main.py`.
 
-### 📅 Phase 19: Video Asset Rendering (TASK-018)
-- [ ] Connect APIs or render scripts for image asset generation.
-- [ ] Create rendering script using FFmpeg to bundle visual slides, voiceovers, and subtitles together.
+### 📅 Phase 19: Prompt Optimization Engine (TASK-019)
+- [x] Extend `src/models.py` with `ImageSettings`, `OptimizedPrompt`, and `OptimizedPromptPackage`.
+- [x] Create system prompt `prompts/prompt_optimization/v1.md` for LLM enhancement.
+- [x] Implement dynamic LLM optimization with robust rule-based programmatic fallback.
+- [x] Implement validation for character preservation and Visual Bible references in `validator.py`.
+- [x] Implement serialization for optimized prompts, negative prompt reference, and image settings JSON metadata.
+- [x] Wire `PromptOptimizationEngine` into pipeline completion in `src/main.py`.
+
+### 📅 Phase 20: Image Generation Engine (TASK-020)
+- [x] Extend `src/models.py` with `ImageAsset`, `ImageMetadata`, and `ImagePackage`.
+- [x] Create abstract `ImageProvider` and concrete `GeminiImageProvider` with high-quality PIL local fallback synthesis.
+- [x] Implement validator checks checking PNG dimensions, formats, and JSON metadata schemas.
+- [x] Implement writer saving raw PNG bytes and json metadata descriptors.
+- [x] Wire `ImageGenerationEngine` into main orchestrator completion sequence inside `src/main.py`.
+
+### 📅 Phase 21: Scene Video Generation Engine (TASK-021)
+- [x] Extend `src/models.py` with `VideoAsset`, `VideoMetadata`, and `VideoPackage`.
+- [x] Expand `config/settings.json` and `src/config.py` with video generation specifications.
+- [x] Create abstract `VideoProvider` and concrete `GeminiVideoProvider` with H.264 FFmpeg subprocess loop fallback.
+- [x] Implement validator checks checking MP4 duration, resolution size, and JSON metadata schemas.
+- [x] Wire `VideoGenerationEngine` into main orchestrator completion sequence inside `src/main.py`.
+
+### 📅 Phase 22: Narration Generation Engine (TASK-022)
+- [x] Extend `src/models.py` with `AudioAsset`, `AudioMetadata`, and `AudioPackage`.
+- [x] Create abstract `NarrationProvider` and concrete `GeminiTTSProvider` with local PCM wave synthesizer fallback.
+- [x] Implement validator checks checking WAV sample rate, mono channels, playable frames, and JSON metadata schemas.
+- [x] Wire `NarrationGenerationEngine` into main orchestrator completion sequence inside `src/main.py`.
+
+### 📅 Phase 23: Scene Assembly Engine (TASK-023)
+- [x] Extend `src/models.py` with `SceneAsset`, `SceneMetadata`, and `ScenePackage`.
+- [x] Implement duration synchronization using FFmpeg loop demuxer and stream multiplexing copy.
+- [x] Implement validator checking stream presence, duration parameters, and JSON metadata cards.
+- [x] Wire `SceneAssemblyEngine` into main orchestrator completion sequence inside `src/main.py`.
+
+### 📅 Phase 24: Final Movie Builder (TASK-024)
+- [x] Extend `src/models.py` with `MovieAsset`, `MovieMetadata`, and `MoviePackage`.
+- [x] Implement scene discovery, numerical sequence ordering, and FFmpeg copy codec concat list merging.
+- [x] Implement validator checking audio presence, expected total duration tolerance, and JSON metadata schemas.
+- [x] Wire `MovieBuilder` into main orchestrator completion sequence inside `src/main.py`.
