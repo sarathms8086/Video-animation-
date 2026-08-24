@@ -253,16 +253,11 @@ class PromptPackageGenerator:
                     env_details = f"{env.name} ({env.description})"
                     break
 
-        # involved characters list formatting
+        # involved characters detailed visual anchor formatting
         chars_list = []
         for char_name in scene.involved_characters:
-            # Match metadata visual details
-            match_desc = ""
-            for c in project.characters:
-                if c.name.lower() == char_name.lower():
-                    match_desc = f" ({c.gender if c.gender else ''} {c.species} in {c.clothing if c.clothing else 'outfits'})"
-                    break
-            chars_list.append(f"{char_name}{match_desc}")
+            char_anchor = self._format_character_visual_anchor(char_name, project, visual_bible)
+            chars_list.append(char_anchor)
 
         characters_str = ", and ".join(chars_list) if chars_list else "story characters"
         action_description = scene.narration if scene.narration else (scene.summary if scene.summary else "performing actions")
@@ -270,16 +265,22 @@ class PromptPackageGenerator:
         mood = scene.mood if scene.mood else "inspirational storytelling vibe"
         camera_setup = scene.camera if scene.camera else (scene.camera_notes if scene.camera_notes else "eye-level medium shot")
         
-        global_negative = ""
-        if visual_bible and visual_bible.negative_rules and visual_bible.negative_rules.global_negative:
-            global_negative = visual_bible.negative_rules.global_negative
-        else:
-            global_negative = "text, signature, watermark, bad hands, low resolution, deformed limbs"
+        # Build comprehensive negative prompt including character drift prevention
+        neg_parts = []
+        if visual_bible and visual_bible.negative_rules:
+            if visual_bible.negative_rules.global_negative:
+                neg_parts.append(visual_bible.negative_rules.global_negative)
+            if visual_bible.negative_rules.character_negative:
+                neg_parts.append(visual_bible.negative_rules.character_negative)
+        if not neg_parts:
+            neg_parts.append("text, signature, watermark, bad hands, low resolution, deformed limbs, character appearance drift, clothing changes")
+        global_negative = ", ".join(neg_parts)
 
-        # Midjourney raw prompt composition
+        # Production-grade visual scene prompt composition
         image_prompt = (
-            f"{rendering_style} of {characters_str} {action_description} {env_details}. "
-            f"{camera_setup}, {lighting} lighting, {mood} mood. --ar 16:9"
+            f"{rendering_style} of {characters_str}. Action: {action_description}. "
+            f"Environment: {env_details}. Camera: {camera_setup}. "
+            f"Lighting: {lighting}. Mood: {mood}. Maintain strict character visual consistency. --ar 16:9"
         )
 
         return SCENE_PROMPT_TEMPLATE.format(
@@ -295,3 +296,56 @@ class PromptPackageGenerator:
             rendering_style=rendering_style,
             negative_prompt=global_negative
         )
+
+    def _format_character_visual_anchor(self, char_name: str, project: Any, visual_bible: Any) -> str:
+        """Constructs a deterministic, rich visual anchor for a character to maintain consistency across scenes."""
+        matched_char = None
+        for c in (project.characters or []):
+            if c.name.lower() == char_name.lower():
+                matched_char = c
+                break
+
+        if not matched_char:
+            return char_name
+
+        vb_profile = None
+        if visual_bible and visual_bible.characters:
+            for vb_c in visual_bible.characters:
+                if vb_c.character_id == matched_char.id or vb_c.character_id.lower() == matched_char.name.lower():
+                    vb_profile = vb_c
+                    break
+
+        desc_parts = []
+        species_tag = f"{matched_char.gender + ' ' if matched_char.gender and matched_char.gender.lower() != 'unspecified' else ''}{matched_char.species}".strip()
+        if species_tag:
+            desc_parts.append(species_tag)
+
+        app = matched_char.appearance
+        if app:
+            if app.fur_color or matched_char.fur_color:
+                desc_parts.append(f"{app.fur_color or matched_char.fur_color} fur/skin")
+            if app.head:
+                desc_parts.append(f"head: {app.head}")
+            if app.eyes or matched_char.eye_color:
+                desc_parts.append(f"{app.eyes or matched_char.eye_color} eyes")
+            if app.ears:
+                desc_parts.append(f"{app.ears} ears")
+            if app.body_shape or app.body:
+                desc_parts.append(f"{app.body_shape or app.body} body")
+            if app.tail:
+                desc_parts.append(f"{app.tail} tail")
+
+        if vb_profile and vb_profile.canonical_description:
+            desc_parts.append(f"distinctive features: {vb_profile.canonical_description}")
+
+        if matched_char.clothing:
+            desc_parts.append(f"wearing {matched_char.clothing}")
+        if matched_char.accessories:
+            desc_parts.append(f"accessories: {', '.join(matched_char.accessories)}")
+
+        colors = (matched_char.primary_colors or []) + (matched_char.secondary_colors or [])
+        if colors:
+            desc_parts.append(f"color palette: {', '.join(colors)}")
+
+        details_str = ", ".join(desc_parts)
+        return f"{matched_char.name} ({details_str})"

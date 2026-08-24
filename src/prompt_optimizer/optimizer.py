@@ -51,10 +51,13 @@ class PromptOptimizationEngine:
         # 2. Build Reusable Negative Prompt
         neg_rules = []
         if production_package.project.visual_bible and production_package.project.visual_bible.negative_rules:
-            neg_rules.append(production_package.project.visual_bible.negative_rules.global_negative)
+            if production_package.project.visual_bible.negative_rules.global_negative:
+                neg_rules.append(production_package.project.visual_bible.negative_rules.global_negative)
+            if production_package.project.visual_bible.negative_rules.character_negative:
+                neg_rules.append(production_package.project.visual_bible.negative_rules.character_negative)
         
-        # Standard quality negative rules
-        neg_rules.append("text, watermark, signature, logo, letters, words, low quality, bad hands, extra limbs, deformed body, cropped faces, blurry, artifacts")
+        # Standard quality & character consistency negative rules
+        neg_rules.append("text, watermark, signature, logo, letters, words, low quality, bad hands, extra limbs, deformed body, cropped faces, blurry, artifacts, character appearance drift, clothing color change, distorted anatomy")
         negative_prompt = ", ".join(filter(None, neg_rules))
 
         optimized_files: List[OptimizedPrompt] = []
