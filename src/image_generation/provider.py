@@ -73,32 +73,60 @@ class GeminiImageProvider(ImageProvider):
 
             logger.info("Creating genai.Client...")
             client = genai.Client(api_key=self.api_key)
-            logger.info("Client created. Sending generate_content call...")
-
-            response = client.models.generate_content(
-                model=self.model_name,
-                contents=prompt,
-                config=GenerateContentConfig(
-                    response_modalities=[Modality.IMAGE],
-                ),
-            )
-            
-            end_time = time.time()
-            logger.info(f"Request finished successfully at: {end_time}. Duration: {end_time - start_time:.4f}s")
-            
-            if not response.candidates or not response.candidates[0].content or not response.candidates[0].content.parts:
-                raise RuntimeError("Gemini API returned empty response candidates.")
-            
             img_bytes = None
-            for part in response.candidates[0].content.parts:
-                if part.inline_data:
-                    img_bytes = part.inline_data.data
-                    break
-            
+
+            # 1. Try Imagen generate_images API if model is an imagen variant
+            if "imagen" in self.model_name.lower():
+                logger.info(f"Sending generate_images call with model: {self.model_name}...")
+                try:
+                    aspect_ratio = "16:9"
+                    if "1:1" in resolution:
+                        aspect_ratio = "1:1"
+                    elif "9:16" in resolution:
+                        aspect_ratio = "9:16"
+                    elif "4:3" in resolution:
+                        aspect_ratio = "4:3"
+                    elif "3:4" in resolution:
+                        aspect_ratio = "3:4"
+
+                    response = client.models.generate_images(
+                        model=self.model_name,
+                        prompt=prompt,
+                        config={
+                            "number_of_images": 1,
+                            "output_mime_type": "image/png",
+                            "aspect_ratio": aspect_ratio,
+                            "person_generation": "ALLOW_ADULT",
+                        }
+                    )
+                    if response.generated_images:
+                        img_bytes = response.generated_images[0].image.image_bytes
+                except Exception as imagen_err:
+                    logger.warning(f"Imagen generate_images failed: {imagen_err}. Trying generate_content...")
+
+            # 2. Try generate_content with Modality.IMAGE if img_bytes not yet obtained
             if not img_bytes:
-                raise RuntimeError("No image parts found in the API response.")
-            
-            logger.info("Successfully received generated image from Gemini generate_content API.")
+                logger.info(f"Sending generate_content call with model: {self.model_name}...")
+                response = client.models.generate_content(
+                    model=self.model_name,
+                    contents=prompt,
+                    config=GenerateContentConfig(
+                        response_modalities=[Modality.IMAGE],
+                    ),
+                )
+                if response.candidates and response.candidates[0].content and response.candidates[0].content.parts:
+                    for part in response.candidates[0].content.parts:
+                        if part.inline_data:
+                            img_bytes = part.inline_data.data
+                            break
+
+            end_time = time.time()
+            logger.info(f"Request finished at: {end_time}. Duration: {end_time - start_time:.4f}s")
+
+            if not img_bytes:
+                raise RuntimeError("No image bytes returned in API response.")
+
+            logger.info("Successfully received generated image from Google GenAI API.")
             return img_bytes
 
         except Exception as e:

@@ -298,15 +298,98 @@ def main() -> None:
             failed_stages.append(stage_enum.value)
             raise e
 
+        # Stage event reporting for NARRATION / ASSETS_READY stage
+        stage_enum = PipelineStage.ASSETS_READY
+        stage_start_time = time.time()
+        logger.info(f"Starting stage: {stage_enum.value} (Narration Generation)")
+        orchestrator._emit(StageStarted(project_id=project.id, stage=stage_enum))
+
+        try:
+            from narration.generator import NarrationGenerationEngine
+            logger.info("Running Narration Generation Engine (TASK-022)...")
+            narration_engine = NarrationGenerationEngine(
+                output_dir=output_dir / "07_audio"
+            )
+            audio_package = narration_engine.generate(opt_package, production_package)
+
+            audio_paths = [a.file_path for a in audio_package.audio_assets]
+            project.assets.audio = audio_paths
+
+            stage_execution_time = time.time() - stage_start_time
+            logger.info(f"Completed stage: {stage_enum.value} in {stage_execution_time:.2f}s")
+            project.last_completed_stage = stage_enum
+            completed_stages.append(stage_enum.value)
+            orchestrator._emit(StageCompleted(project_id=project.id, stage=stage_enum, execution_time=stage_execution_time))
+
+        except Exception as e:
+            logger.error(f"Stage {stage_enum.value} (Narration) failed: {e}")
+            orchestrator._emit(StageFailed(project_id=project.id, stage=stage_enum, error_message=str(e)))
+            project.pipeline_state = PipelineStage.FAILED
+            failed_stages.append(stage_enum.value)
+            raise e
+
+        # Stage event reporting for VIDEO_READY stage (Video Synthesis, Assembly, and Final Movie)
+        stage_enum = PipelineStage.VIDEO_READY
+        stage_start_time = time.time()
+        logger.info(f"Starting stage: {stage_enum.value} (Video Generation & Assembly)")
+        orchestrator._emit(StageStarted(project_id=project.id, stage=stage_enum))
+
+        try:
+            # 1. Video Generation Engine
+            from video_generation.generator import VideoGenerationEngine
+            logger.info("Running Video Generation Engine (TASK-021)...")
+            video_engine = VideoGenerationEngine(
+                output_dir=output_dir / "06_videos",
+                images_dir=output_dir / "05_images"
+            )
+            video_package = video_engine.generate(opt_package)
+            video_paths = [v.file_path for v in video_package.videos]
+            project.assets.videos = video_paths
+
+            # 2. Scene Assembly Engine (Sync Video & Audio per scene)
+            from scene_assembly.assembler import SceneAssemblyEngine
+            logger.info("Running Scene Assembly Engine (TASK-023)...")
+            assembly_engine = SceneAssemblyEngine(
+                output_dir=output_dir / "08_scenes",
+                videos_dir=output_dir / "06_videos",
+                audio_dir=output_dir / "07_audio",
+                images_dir=output_dir / "05_images"
+            )
+            scene_package = assembly_engine.generate(opt_package)
+
+            # 3. Final Movie Builder (Concat all scenes into final movie)
+            from movie_builder.builder import MovieBuilder
+            logger.info("Running Final Movie Builder (TASK-04)...")
+            movie_builder = MovieBuilder(
+                output_dir=output_dir / "09_final",
+                scenes_dir=output_dir / "08_scenes"
+            )
+            movie_package = movie_builder.build(production_package)
+            if hasattr(project, "output") and project.output:
+                project.output.final_video = str(movie_package.movie.file_path)
+
+            stage_execution_time = time.time() - stage_start_time
+            logger.info(f"Completed stage: {stage_enum.value} in {stage_execution_time:.2f}s")
+            project.last_completed_stage = stage_enum
+            completed_stages.append(stage_enum.value)
+            orchestrator._emit(StageCompleted(project_id=project.id, stage=stage_enum, execution_time=stage_execution_time))
+
+        except Exception as e:
+            logger.error(f"Stage {stage_enum.value} (Video/Movie) failed: {e}")
+            orchestrator._emit(StageFailed(project_id=project.id, stage=stage_enum, error_message=str(e)))
+            project.pipeline_state = PipelineStage.FAILED
+            failed_stages.append(stage_enum.value)
+            raise e
+
         # Calculate final execution duration
         duration = time.time() - start_time
         
-        # Write output/ project.json (with updated image paths)
+        # Write output/ project.json (with updated asset paths)
         project_json_path = output_dir / "project.json"
         with project_json_path.open("w", encoding="utf-8") as f:
             f.write(project.model_dump_json(indent=2))
 
-        # Write output/ production_package.json (with updated image paths)
+        # Write output/ production_package.json (with updated assets)
         production_package.project = project
         package_json_path = output_dir / "production_package.json"
         with package_json_path.open("w", encoding="utf-8") as f:
@@ -330,7 +413,7 @@ def main() -> None:
         with report_json_path.open("w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
 
-        logger.info(f"All files saved successfully to output directory: {output_dir}")
+        logger.info(f"All files and media assets saved successfully to output directory: {output_dir}")
         logger.info("=" * 60)
 
     except Exception as e:
